@@ -1,0 +1,137 @@
+:toc:
+
+== Introduction
+
+This documentation introduces the basic knowledge needed to work with jSPINE.
+
+The library is sorted into following packages:
+
+* `api` (Application Programming Interface) +
+Interfaces in this package describe objects returned by API calls (no user implementation).
+* `spi` (Service Provider Interface) +
+Interfaces in this package describe objects passed to API calls (user implementation).
+* `impl` (Implementation) +
+Classes in this package contain functionality.
+Objects are returned by API calls and shall not be created by the user.
+* `utils` + 
+Contains utility classes and currently feature logic.
+* `xsd` +
+This package contains data-classes which directly resemble XML tags of a SPINE message but do not contain any logic.
+
+== Device
+
+=== Local device
+
+The interface `api.Device` represents the root in jSPINE and resembles a SPINE-speaking device.
+An instance can be obtained by creating a `DeviceBuilder`:
+
+[source,java]
+----
+DeviceBuilder db = Device.getBuilder();
+// setting required information (at minimum Communication, Id and DeviceType)
+// e.g. to set SHIP as the communication protocol (arguments hidden):
+// db.setCommunication(new ShipCommunication(...));
+Device device = db.build();
+----
+
+Refer to the JavaDoc for more details.
+
+Note that the entity with type `DeviceInformation` as well as the child feature with the type `NodeManagement` are always added automatically and should not be added manually.
+
+=== Remote devices
+
+Remote devices can be detected by implementing the `spi.DeviceListener` interface and adding it to the DeviceBuilder or at runtime to the `api.NodeManagement` feature (`api.Device#getNodemanagement`).
+After building the device, the listener gets notified about any device address found.
+
+When automatic detailed discovery was activated (`DeviceBuilder.setDiscoverDevices(true)`) the same listener will also be notified about the discovered device information.
+
+If the jSHIP library is not used, the abstract class `spi.Communication` needs to be extended.
+Refer to the JavaDoc for more details.
+
+=== Entities & Features
+
+Devices consist of one or more entities which consist of one or more features.
+Features contain functions (`spi.FeatureFunction`) which provide functionality. +
+After extending a `FeatureFunction` write, read and call functionality can be implemented.
+These three methods are the link between a devices functionality and SPINE.
+For more details see the JavaDoc and the next chapter.
+
+////
+=== Predefined Use Cases
+
+Predefined Use Cases can be added by constructing the equivalent classes in the `spine.usecase` package.
+Provide functionality by passing the required implementation to the Use Case constructor.
+
+Entities and Features which are required by a Use Case will be added by the Use Case automatically.
+
+The JavaDoc explains the usage of the specific use cases.
+////
+
+
+== Operations
+
+All operations are executed on features.
+
+We differ between the operation, and the operation request.
+The operation request is executed on the source feature (e.g. to read another feature) and returns a `CompletableFuture`. +
+The operation is executed on the destination feature and implies an answer to the request. +
+The `CompletableFuture` is then filled with the answer (i.e. exception or information).
+
+=== Read
+
+Reads information from a feature (e.g. read the value of a temperature sensor).
+A partial read filters the information by including only relevant details.
+
+To execute the read operation on a feature, a read request is created on the client feature by calling `api.Feature#requestRead` with the server feature address and an instance of `xsd.v1.CmdType` containing the to be read function and optional filters.
+See the SPINE Protocol Specification Chapter 5.3.4.4 for more details on partial read.
+
+On a server feature the `read` method of the `spi.FeatureFunction` with the matching function name will be then executed.
+The method is then expected to return another instance of `xsd.v1.CmdType` containing the requested information.
+
+=== Subscribe
+
+Subscribes to a feature to be notified about changes.
+
+To subscribe to a feature, a subscription request is created on the client feature by calling `api.Feature#requestSubscription` with the server feature address, its type and an instance of `spi.SpineSubscription` which will get called on notifications.
+
+On a server feature first the `spi.FeaturePermission` (see `impl.FeatureBuilder#setFeaturePermission`) is called to check if the client is allowed to subscribe. +
+Clients can then be notified about changes by calling `Feature#notifySubscribers`.
+The corresponding function is then read with the passed filter and should return an instance of `xsd.v1.CmdType` with the changed data.
+
+=== Bind
+
+Binding is necessary to obtain write privileges on a server feature.
+
+To bind a feature, a binding request is created on the client feature by calling `api.Feature#requestBind` with the server feature address and its type.
+
+On a server feature first the `spi.FeaturePermission` is called to check if the client is allowed to bind. +
+Afterwards the client can write functions on the server feature which require binding.
+
+=== Write
+
+Changes information on a feature.
+
+To execute the write operation on a feature, a write request is created on the client feature by calling `api.Feature#requestWrite` with the server feature address and an instance of `xsd.v1.CmdType` containing the to be changed function and optional filters.
+See the SPINE Protocol Specification Chapter 5.3.4.2 for more details on restricted function exchange.
+
+On the server feature `spi.FeatureFunction#write`  will then be executed if the function does not require binding or the client is bound to the server feature.
+The method is then expected to return a `api.SpineAcknowledgment` which will be sent back to the client.
+
+== NodeManagement
+
+The NodeManagement feature is responsible for discovery procedures.
+The feature can be accessed directly from the device.
+
+=== DetailedDiscovery
+
+To manually start a detailed discovery, call `api.NodeManagement#getFullDeviceInformationRequest` with the communication address of the device.
+After the returned future is completed successfully the discovered SPINE device address can be used for further operations.
+
+The entities and features (with its functions) on a server are automatically discovered by the NodeManagement feature.
+
+=== UseCaseDiscovery
+
+To start a use case discovery, call `api.NodeManagement#getFullUseCaseInformationRequest` with the SPINE device address of the to be read device.
+
+To make jSPINE aware of a supported UseCase, implement the interface `spi.UseCase` and add an instance to the DeviceBuilder.
+Refer to the JavaDoc for more details.
