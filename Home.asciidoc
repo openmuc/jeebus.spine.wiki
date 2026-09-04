@@ -1,6 +1,6 @@
-= Developer Guide
-
 :toc:
+
+= Developer Guide
 
 == Introduction
 
