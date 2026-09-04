@@ -119,8 +119,14 @@ The method is then expected to return a `api.SpineAcknowledgment` which will be 
 
 == NodeManagement
 
+<img width="950" height="420" alt="nodemanagement_uml" src="https://github.com/user-attachments/assets/a21cf2ed-3a60-4d6b-bf1d-4e95fae252c2" />[alt]
+
 The NodeManagement feature is responsible for discovery procedures.
 The feature can be accessed directly from the device.
+
+The NodeManagement class is basically an ordinary SPINE Feature, containing a few helper methods (e.g. to execute a DetailedDiscovery). This is also the place where subscriptions and bindings are managed.
+
+The UML should make the `impl` package a little more clear.
 
 === DetailedDiscovery
 
