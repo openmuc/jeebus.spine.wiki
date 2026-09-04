@@ -3,3 +3,5 @@ Welcome to the jEEBus - jSpine Wiki!
 # Contents
 
 1. https://github.com/openmuc/jeebus.spine/wiki/Developer-Guide[Developer Guide]
+
+* https://github.com/openmuc/jeebus.spine/wiki/Node-Management[NodeManagement]
